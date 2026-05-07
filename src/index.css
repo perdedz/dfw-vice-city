@@ -1,0 +1,43 @@
+:root {
+  --vc-black: #080810;
+  --vc-dark: #0d0d1a;
+  --vc-panel: #11111f;
+  --vc-pink: #ff2d78;
+  --vc-cyan: #00f5ff;
+  --vc-yellow: #f5c400;
+  --vc-purple: #9b30ff;
+  --vc-green: #39ff14;
+  --vc-text: #e8e8f0;
+  --vc-muted: #6666aa;
+  --vc-border: rgba(255, 45, 120, 0.3);
+  --font-title: 'Oswald', sans-serif;
+  --font-body: 'Rajdhani', sans-serif;
+  --font-mono: 'Share Tech Mono', monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body, #root {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--vc-black);
+  color: var(--vc-text);
+  font-family: var(--font-body);
+}
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--vc-dark); }
+::-webkit-scrollbar-thumb { background: var(--vc-pink); border-radius: 2px; }
+
+.glow-pink  { text-shadow: 0 0 10px var(--vc-pink), 0 0 30px var(--vc-pink); }
+.glow-cyan  { text-shadow: 0 0 10px var(--vc-cyan), 0 0 30px var(--vc-cyan); }
+.glow-box-pink { box-shadow: 0 0 12px var(--vc-pink), 0 0 40px rgba(255,45,120,0.3); }
+.glow-box-cyan { box-shadow: 0 0 12px var(--vc-cyan), 0 0 40px rgba(0,245,255,0.2); }
+
+.scanlines::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px);
+  pointer-events: none;
+  z-index: 999;
+}
