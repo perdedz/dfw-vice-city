@@ -225,7 +225,7 @@ export default function App() {
                   color: '#6666aa', letterSpacing: 3,
                   marginTop: 8,
                 }}>
-                  7 HOUSEHOLDS · 32 MISSIONS · 5 YEARS · 1 CREW
+                  7 HOUSEHOLDS · 33 MISSIONS · 5 YEARS · 1 CREW
                 </div>
               </motion.div>
             )}
