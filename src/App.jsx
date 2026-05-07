@@ -1,43 +1,67 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useMemo } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import './index.css'
 
-import LoadingScreen from './components/LoadingScreen'
+import ColdOpen from './components/ColdOpen'
 import DFWMap from './components/DFWMap'
 import Timeline from './components/Timeline'
 import MissionPanel from './components/MissionPanel'
 import RadioPlayer from './components/RadioPlayer'
 
 import { EVENTS, ACT_LABELS } from './data/events'
+import { HOUSEHOLDS, VENUES } from './data/locations'
+import usePlayer from './hooks/usePlayer'
 
 const ACT_COLORS = { 1: '#00f5ff', 2: '#f5c400', 3: '#ff2d78', 4: '#9b30ff' }
 
+// Resolve event location to {_x, _y} once at module load
+function resolveEvents(events) {
+  return events.map(ev => {
+    const loc = HOUSEHOLDS[ev.location] || VENUES[ev.location]
+    if (!loc) return { ...ev, _x: null, _y: null }
+    return { ...ev, _x: loc.x, _y: loc.y }
+  })
+}
+
+const RESOLVED_EVENTS = resolveEvents(EVENTS)
+
 export default function App() {
-  const [loaded, setLoaded] = useState(false)
+  // 'cold-open' | 'playing'
+  const [stage, setStage] = useState('cold-open')
   const [activeEvent, setActiveEvent] = useState(null)
   const [showMission, setShowMission] = useState(false)
   const [missionPassed, setMissionPassed] = useState(null)
   const [visitedIds, setVisitedIds] = useState(new Set())
 
-  // Keyboard: close panel on Escape
+  const playing = stage === 'playing'
+
+  const { pos, facing, moving, nearbyEvent } = usePlayer({
+    events: RESOLVED_EVENTS,
+    enabled: playing && !showMission,
+  })
+
+  // E to enter mission, Escape to close
   useEffect(() => {
     function onKey(e) {
-      if (e.key === 'Escape') { setShowMission(false); setActiveEvent(null) }
+      const k = e.key.toLowerCase()
+      if (k === 'escape') {
+        setShowMission(false)
+        setActiveEvent(null)
+      }
+      if (k === 'e' && nearbyEvent && !showMission && playing) {
+        setActiveEvent(nearbyEvent)
+        setShowMission(true)
+        if (!visitedIds.has(nearbyEvent.id)) {
+          setVisitedIds(prev => new Set([...prev, nearbyEvent.id]))
+          if (nearbyEvent.isFinal) {
+            setTimeout(() => setMissionPassed(nearbyEvent), 600)
+          }
+        }
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
-  const handleEventClick = useCallback((ev) => {
-    setActiveEvent(ev)
-    setShowMission(true)
-    if (!visitedIds.has(ev.id)) {
-      setVisitedIds(prev => new Set([...prev, ev.id]))
-      if (ev.isFinal) {
-        setTimeout(() => setMissionPassed(ev), 600)
-      }
-    }
-  }, [visitedIds])
+  }, [nearbyEvent, showMission, playing, visitedIds])
 
   const handleClose = useCallback(() => {
     setShowMission(false)
@@ -46,20 +70,21 @@ export default function App() {
 
   // Stats
   const visited = visitedIds.size
-  const total = EVENTS.filter(e => !e.isHidden).length
+  const total = RESOLVED_EVENTS.filter(e => !e.isHidden).length
   const pct = Math.round((visited / total) * 100)
 
   return (
     <div style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden', background: '#080810' }}>
 
-      {/* Loading screen */}
       <AnimatePresence>
-        {!loaded && <LoadingScreen onComplete={() => setLoaded(true)} />}
+        {stage === 'cold-open' && (
+          <ColdOpen onComplete={() => setStage('playing')} />
+        )}
       </AnimatePresence>
 
-      {loaded && (
+      {playing && (
         <>
-          {/* Top HUD bar */}
+          {/* Top HUD */}
           <div style={{
             position: 'absolute', top: 0, left: 0, right: 0, height: 44,
             background: 'linear-gradient(to bottom, rgba(8,8,16,0.95), transparent)',
@@ -83,7 +108,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Progress */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: '#6666aa', letterSpacing: 2 }}>
                 {visited}/{total} MISSIONS
@@ -126,40 +150,19 @@ export default function App() {
             ))}
           </div>
 
-          {/* Instruction hint */}
-          <AnimatePresence>
-            {visited === 0 && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ delay: 1 }}
-                style={{
-                  position: 'absolute', bottom: 110, left: '50%',
-                  transform: 'translateX(-50%)',
-                  fontFamily: 'var(--font-mono)', fontSize: 10,
-                  color: '#ff2d78', letterSpacing: 3,
-                  padding: '6px 16px',
-                  background: 'rgba(255,45,120,0.08)',
-                  border: '1px solid rgba(255,45,120,0.25)',
-                  borderRadius: 4, zIndex: 50, whiteSpace: 'nowrap',
-                }}
-              >
-                CLICK ANY MISSION MARKER TO BEGIN
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Main map */}
+          {/* Map area */}
           <div style={{
             position: 'absolute', top: 0, left: 0, right: 0, bottom: 90,
             overflow: 'hidden',
           }}>
             <DFWMap
-              events={EVENTS}
+              events={RESOLVED_EVENTS}
               activeEvent={activeEvent}
-              onEventClick={handleEventClick}
-              activeAct={activeEvent?.act}
+              visitedIds={visitedIds}
+              playerPos={pos}
+              playerFacing={facing}
+              playerMoving={moving}
+              nearbyEvent={nearbyEvent}
             />
           </div>
 
@@ -178,10 +181,7 @@ export default function App() {
 
           {/* Timeline */}
           <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 90, zIndex: 100 }}>
-            <Timeline
-              activeEvent={activeEvent}
-              onEventClick={handleEventClick}
-            />
+            <Timeline activeEvent={activeEvent} onEventClick={() => {}} />
           </div>
 
           {/* MISSION PASSED overlay */}
